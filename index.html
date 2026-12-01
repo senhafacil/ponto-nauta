@@ -845,7 +845,7 @@ async function renderDailyOut() {
     const dateObj = new Date(d.dataKey + 'T12:00:00');
     const label = d.dataKey === todayKey() ? 'Hoje' : dateObj.toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit' });
     const nums = (d.status === 'completo' || d.status === 'andamento' || d.status === 'incompleto' || d.status === 'sem_pausa')
-      ? `${fmtHoras(d.trabalhado)} trabalhado${d.extra > 0 ? ' · +' + fmtHoras(d.extra) + ' extra' : ''}${d.deficit > 0 ? ' · -' + fmtHoras(d.deficit) : ''}${d.indenizacao > 0 ? ' · intervalo suprimido' : ''}`
+      ? `${fmtHoras(d.trabalhado)} trabalhado${d.extra > 0 ? ' · +' + fmtHoras(d.extra) + ' extra' : ''}${d.deficit > 0 ? ' · -' + fmtHoras(d.deficit) : ''}${d.indenizacao > 0 ? ' · ' + fmtHoras(d.indenizacao) + ' pausa não feita ×1,5 = ' + fmtHoras(Math.round(d.indenizacao * 1.5)) : ''}`
       : (d.compensado ? `${fmtHoras(d.compensado)} descontadas das horas extras` : '');
     return `<div class="day-row" onclick="abrirEdicaoDia('${f.id}','${d.dataKey}')">
       <div class="dinfo"><div class="dname">${label}</div><div class="dnums">${nums}</div></div>
@@ -1012,6 +1012,7 @@ async function carregarRelatorio() {
       <div class="summary-box"><div class="n">${fmtHoras(totalExtraH)}</div><div class="l">Extras</div></div>
       <div class="summary-box"><div class="n">${fmtHoras(r.deficit)}</div><div class="l">Devedoras</div></div>
     </div>
+    ${r.indenizacaoMin ? `<div class="assinatura-box">🍽 Pausa não feita: ${fmtHoras(r.indenizacaoMin)} × 1,5 = <b>${fmtHoras(Math.round(r.indenizacaoMin * 1.5))}</b> a pagar (indenização do intervalo, art. 71 §4º). Não soma nas horas extras.</div>` : ''}
     ${r.compensado ? `<div class="assinatura-box">🗓 Folgas compensadas no mês: ${fmtHoras(r.compensado)}. Horas extras: ${fmtHoras(r.extraNormalBruta)} − ${fmtHoras(r.compensadoUsado)} compensadas = <b>${fmtHoras(r.extraNormal)}</b> a pagar${r.extraFeriado ? ' (+ ' + fmtHoras(r.extraFeriado) + ' de feriado)' : ''}.${r.compensadoExcedente ? `<br><span style="color:var(--muted)">Sobraram ${fmtHoras(r.compensadoExcedente)} de folga além das horas extras do mês (ficam como dispensa, sem desconto).</span>` : ''}</div>` : ''}
     ${valorHora ? `<div class="summary-grid">
       <div class="summary-box"><div class="n">R$ ${valorExtras.toFixed(2)}</div><div class="l">Valor horas extras</div></div>
@@ -1081,7 +1082,7 @@ function gerarPdfRelatorio(d) {
     { label: 'TRABALHADAS', valor: fmtHoras(r.trabalhado), cor: [15, 20, 23], bg: [248, 249, 250], borda: [226, 226, 226] },
     { label: 'EXTRAS', valor: fmtHoras(totalExtraH), cor: [184, 119, 15], bg: [253, 243, 226], borda: [240, 223, 184] },
     { label: 'DEVEDORAS', valor: fmtHoras(r.deficit), cor: [192, 57, 43], bg: [252, 236, 235], borda: [240, 198, 193] },
-    { label: 'PAUSA NÃO FEITA', valor: fmtHoras(r.indenizacaoMin), cor: [124, 77, 173], bg: [243, 235, 250], borda: [222, 200, 240] }
+    { label: 'PAUSA NÃO FEITA ×1,5', valor: fmtHoras(Math.round(r.indenizacaoMin * 1.5)), cor: [124, 77, 173], bg: [243, 235, 250], borda: [222, 200, 240] }
   ];
   if (valorHora) {
     caixas.push({ label: 'VALOR EXTRAS', valor: 'R$ ' + valorExtras.toFixed(2), cor: [31, 157, 99], bg: [232, 248, 240], borda: [191, 232, 212] });
@@ -1136,7 +1137,7 @@ function gerarPdfRelatorio(d) {
       const partes = [];
       if (x.extra > 0) partes.push('+' + fmtHoras(x.extra) + ' extra');
       if (x.deficit > 0) partes.push('-' + fmtHoras(x.deficit) + ' devendo');
-      if (x.indenizacao > 0) partes.push(fmtHoras(x.indenizacao) + ' pausa não feita (indeniz.)');
+      if (x.indenizacao > 0) partes.push(fmtHoras(x.indenizacao) + ' pausa não feita ×1,5 = ' + fmtHoras(Math.round(x.indenizacao * 1.5)));
       if (partes.length) {
         situacao = partes.join(' · ');
         corSituacao = x.deficit > 0 && x.extra === 0 ? [192, 57, 43] : (x.extra > 0 ? [184, 119, 15] : [124, 77, 173]);
