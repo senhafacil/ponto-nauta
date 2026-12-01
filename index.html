@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
@@ -409,6 +408,13 @@ function classificarDia(dataKey, funcionario, punches, isToday) {
 
   // Calcula trabalhado/extra/devedora/indenização a partir de um início e um fim
   // (reaproveitado tanto pro dia completo quanto pro caso "bateu só 2 pontos").
+  // Dia marcado como "Dispensa remunerada" ou "Abono": o que faltou da jornada NÃO é descontado.
+  // Dia de folga fixa (DSR domingo/segunda ou folga da funcionária) em que ela veio trabalhar: não existe jornada a cumprir, então não há hora devedora.
+  function semDesconto() { return (especial === 'dispensa' || especial === 'abono' || (isFolgaFixa && especialManual !== 'normal')) ? { deficit: 0 } : {}; }
+
+  // Em dia de folga fixa (DSR domingo/segunda ou folga dela) não há jornada a cumprir: tudo que ela trabalhar vira hora extra e nunca há hora devedora.
+  const jornadaDia = (isFolgaFixa && especialManual !== 'normal') ? 0 : jornada;
+
   function calcularComEntradaESaida(inicio, fim) {
     const span = minutesBetween(inicio, fim);
     const breakTaken = (b.saida_almoco && b.volta_almoco) ? minutesBetween(b.saida_almoco, b.volta_almoco) : 0;
@@ -424,8 +430,8 @@ function classificarDia(dataKey, funcionario, punches, isToday) {
       extra = Math.max(0, trabalhado - indenizacao); taxaExtra = 2;
     } else {
       // O tempo do intervalo suprimido já é pago pela indenização: não conta de novo como hora extra.
-      extra = Math.max(0, trabalhado - indenizacao - jornada);
-      deficit = Math.max(0, jornada - trabalhado);
+      extra = Math.max(0, trabalhado - indenizacao - jornadaDia);
+      deficit = Math.max(0, jornadaDia - trabalhado);
       // Variação de até 5 min no dia não vira extra nem devedora (art. 58 §1º CLT / Súmula 366 TST).
       if (extra <= TOLERANCIA_MIN) extra = 0;
       if (deficit <= TOLERANCIA_MIN) deficit = 0;
@@ -441,16 +447,16 @@ function classificarDia(dataKey, funcionario, punches, isToday) {
     // sem mostrar nada no Extra/Devedora.
     if (b.entrada && b.saida_almoco && !b.volta_almoco && !b.saida && !isToday) {
       const calc = calcularComEntradaESaida(b.entrada, b.saida_almoco);
-      return { ...base, status: 'sem_pausa', ...calc };
+      return { ...base, status: 'sem_pausa', ...calc, ...semDesconto(calc) };
     }
     let trabalhadoParcial = 0;
     if (b.entrada && b.saida_almoco) trabalhadoParcial += minutesBetween(b.entrada, b.saida_almoco);
     if (b.volta_almoco && b.saida) trabalhadoParcial += minutesBetween(b.volta_almoco, b.saida);
-    return { ...base, status: isToday ? 'andamento' : 'incompleto', trabalhado: trabalhadoParcial };
+    return { ...base, status: isToday ? 'andamento' : 'incompleto', trabalhado: trabalhadoParcial, ...semDesconto({}) };
   }
 
   const calc = calcularComEntradaESaida(b.entrada, b.saida);
-  return { ...base, status: 'completo', ...calc };
+  return { ...base, status: 'completo', ...calc, ...semDesconto(calc) };
 }
 
 function statusMeta(status) {
