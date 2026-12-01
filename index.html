@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
@@ -373,7 +374,8 @@ function fmtHoras(min) { const sinal = min < 0 ? '-' : ''; min = Math.abs(min); 
 /* ---------------------------------------------------------------------
    Motor de cálculo — classifica e calcula um único dia
 --------------------------------------------------------------------- */
-function minutesBetween(a, b) { return Math.max(0, (new Date(b) - new Date(a)) / 60000); }
+// Conta em minutos cheios (HH:MM, como aparece no relatório e como ela assina), ignorando os segundos da batida.
+function minutesBetween(a, b) { const m = x => Math.floor(new Date(x).getTime() / 60000); return Math.max(0, m(b) - m(a)); }
 
 function classificarDia(dataKey, funcionario, punches, isToday) {
   const date = new Date(dataKey + 'T12:00:00');
@@ -411,16 +413,23 @@ function classificarDia(dataKey, funcionario, punches, isToday) {
     const span = minutesBetween(inicio, fim);
     const breakTaken = (b.saida_almoco && b.volta_almoco) ? minutesBetween(b.saida_almoco, b.volta_almoco) : 0;
     const requiredBreak = span > 360 ? 60 : (span > 240 ? 15 : 0);
-    let trabalhado, indenizacao = 0;
-    if (requiredBreak > 0 && breakTaken < requiredBreak - TOLERANCIA_MIN) {
-      trabalhado = span; // intervalo suprimido/reduzido: trabalhou o período todo
-      indenizacao = requiredBreak - breakTaken; // minutos-base pra indenização (1,5x, NÃO é hora extra)
-    } else {
-      trabalhado = span - breakTaken;
-    }
+    // Trabalhado = tempo real (entrada até saída, menos o intervalo que ela realmente fez).
+    const trabalhado = span - breakTaken;
+    // Intervalo suprimido/reduzido (art. 71 §4º CLT): paga-se, como INDENIZAÇÃO, só o período suprimido (+50%).
+    // Até 5 min a menos não gera indenização (Tema 14 do TST). A diferença de até 5 min pra mais ou pra menos
+    // no intervalo fica absorvida pela tolerância do saldo do dia, mais abaixo (art. 58 §1º CLT / Súmula 366).
+    const indenizacao = (requiredBreak > 0 && breakTaken < requiredBreak - TOLERANCIA_MIN) ? requiredBreak - breakTaken : 0;
     let extra = 0, deficit = 0, taxaExtra = 1.5;
-    if (especial === 'feriado') { extra = trabalhado; taxaExtra = 2; }
-    else { extra = Math.max(0, trabalhado - jornada); deficit = Math.max(0, jornada - trabalhado); }
+    if (especial === 'feriado') {
+      extra = Math.max(0, trabalhado - indenizacao); taxaExtra = 2;
+    } else {
+      // O tempo do intervalo suprimido já é pago pela indenização: não conta de novo como hora extra.
+      extra = Math.max(0, trabalhado - indenizacao - jornada);
+      deficit = Math.max(0, jornada - trabalhado);
+      // Variação de até 5 min no dia não vira extra nem devedora (art. 58 §1º CLT / Súmula 366 TST).
+      if (extra <= TOLERANCIA_MIN) extra = 0;
+      if (deficit <= TOLERANCIA_MIN) deficit = 0;
+    }
     return { trabalhado, extra, deficit, indenizacao, taxaExtra };
   }
 
@@ -1007,7 +1016,7 @@ async function carregarRelatorio() {
       <tbody>${linhas || '<tr><td colspan="4" class="empty">Sem registros neste mês</td></tr>'}</tbody></table>
     </div>
     <div class="muted-small">Jornada: ${fmtHoras((func.jornada_diaria_horas||8)*60)}/dia · extra normal +50%, feriado trabalhado +100% ·
-    intervalo obrigatório 1h (jornada &gt;6h) ou 15min (&gt;4h), tolerância de ${TOLERANCIA_MIN}min · intervalo suprimido além da tolerância gera indenização de 1,5x (não é hora extra, não reflete em FGTS/13º/férias) ·
+    intervalo obrigatório 1h (jornada &gt;6h) ou 15min (&gt;4h), tolerância de ${TOLERANCIA_MIN}min para mais ou para menos (no intervalo e no saldo do dia) · intervalo suprimido além da tolerância gera indenização só do período suprimido a 1,5x (art. 71 §4º; não é hora extra, não reflete em FGTS/13º/férias, e esse tempo não conta de novo como extra) ·
     dias marcados como folga compensada/abono não geram débito. Ajuste feriados, folgas e abonos na tela de Acompanhamento diário.</div>
     ${blocoAss}
     <button class="btn btn-primary" style="margin-top:14px" onclick="baixarRelatorioPDF()">📄 Baixar relatório em PDF</button>`;
@@ -1150,7 +1159,7 @@ function gerarPdfRelatorio(d) {
   let yFinal = doc.lastAutoTable.finalY + 20;
   if (yFinal > 760) { doc.addPage(); yFinal = margem; }
   doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(140, 140, 140);
-  const notaTexto = `Jornada de referência: ${fmtHoras((func.jornada_diaria_horas||8)*60)}/dia · hora extra normal +50%, feriado trabalhado +100% · intervalo obrigatório de 1h (jornada acima de 6h) ou 15min (acima de 4h), com tolerância de ${TOLERANCIA_MIN} minutos · intervalo suprimido além da tolerância gera indenização de 1,5x, de natureza indenizatória (não reflete em FGTS, 13º ou férias) · dias marcados como folga compensada ou abono/atestado não geram débito. Gerado por Ponto Nauta em ${new Date().toLocaleDateString('pt-BR')}.`;
+  const notaTexto = `Jornada de referência: ${fmtHoras((func.jornada_diaria_horas||8)*60)}/dia · hora extra normal +50%, feriado trabalhado +100% · intervalo obrigatório de 1h (jornada acima de 6h) ou 15min (acima de 4h), com tolerância de ${TOLERANCIA_MIN} minutos para mais ou para menos (no intervalo e no saldo do dia) · intervalo suprimido além da tolerância gera indenização só do período suprimido, a 1,5x, de natureza indenizatória (art. 71 §4º CLT; não reflete em FGTS, 13º ou férias, e esse tempo não conta de novo como hora extra) · dias marcados como folga compensada ou abono/atestado não geram débito. Gerado por Ponto Nauta em ${new Date().toLocaleDateString('pt-BR')}.`;
   const notaLinhas = doc.splitTextToSize(notaTexto, 515);
   doc.text(notaLinhas, margem, yFinal);
   yFinal += notaLinhas.length * 10 + 18;
