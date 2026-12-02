@@ -1006,7 +1006,6 @@ async function carregarRelatorio() {
   if (corrPend.length) blocoAss += `<div class="assinatura-box" style="border-color:var(--amber)">🔔 ${corrPend.length} correção(ões) deste mês aguardando a sua aprovação (Painel › Correções de ponto).</div>`;
   if (corrAprov.length) blocoAss += `<div class="assinatura-box"><b>Ajustes aprovados no mês</b>${corrAprov.map(c => `<div style="margin-top:6px"><span style="text-transform:capitalize">${fmtDiaCurto(c.data)}</span> — ${esc(c.motivo)}${diffHorarios(c.original, c.proposto)}</div>`).join('')}</div>`;
   out.innerHTML = `
-    <div class="badge ${bannerCls}" style="display:flex; padding:12px 14px; font-size:13px; margin:14px 0 4px; white-space:normal; line-height:1.4"><span class="dot"></span>${bannerTxt}</div>
     <div class="summary-grid g3">
       <div class="summary-box"><div class="n">${fmtHoras(r.trabalhado)}</div><div class="l">Trabalhadas</div></div>
       <div class="summary-box"><div class="n">${fmtHoras(totalExtraH)}</div><div class="l">Extras</div></div>
@@ -1067,15 +1066,6 @@ function gerarPdfRelatorio(d) {
   doc.setDrawColor(58, 166, 160); doc.setLineWidth(2);
   doc.line(margem, y, 555, y);
   y += 22;
-
-  // Banner-resumo
-  doc.setFillColor(244, 244, 244);
-  const bannerLinhas = doc.splitTextToSize(bannerTxt, 495);
-  const bannerAltura = bannerLinhas.length * 13 + 16;
-  doc.roundedRect(margem, y, 515, bannerAltura, 4, 4, 'F');
-  doc.setFont('helvetica', 'bold'); doc.setFontSize(11); doc.setTextColor(15, 20, 23);
-  doc.text(bannerLinhas, margem + 12, y + 18);
-  y += bannerAltura + 18;
 
   // Caixas de resumo
   const caixas = [
