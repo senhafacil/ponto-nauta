@@ -984,7 +984,7 @@ async function carregarRelatorio() {
   const saldoMin = totalExtraH - r.deficit;
   let bannerCls = 'badge-pendente', bannerTxt = 'Sem horas extras nem devedoras neste mês';
   if (totalExtraH > 0 && r.deficit === 0) { bannerCls = 'badge-completo'; bannerTxt = `Tem ${fmtHoras(totalExtraH)} de hora extra a pagar${valorHora ? ' — R$ ' + valorExtras.toFixed(2) : ''}`; }
-  else if (r.deficit > 0 && totalExtraH === 0) { bannerCls = 'badge-falta'; bannerTxt = `Tem ${fmtHoras(r.deficit)} de hora devedora (ela deve à empresa)`; }
+  else if (r.deficit > 0 && totalExtraH === 0) { bannerCls = 'badge-falta'; bannerTxt = `Tem ${fmtHoras(r.deficit)} de hora devedora`; }
   else if (totalExtraH > 0 && r.deficit > 0) { bannerCls = 'badge-andamento'; bannerTxt = `Tem os dois: ${fmtHoras(totalExtraH)} extra e ${fmtHoras(r.deficit)} devedora — saldo final ${saldoMin >= 0 ? '+' : ''}${fmtHoras(saldoMin)}`; }
   const linhas = dias.filter(d => d.status !== 'futuro').map(d => `
     <tr>
